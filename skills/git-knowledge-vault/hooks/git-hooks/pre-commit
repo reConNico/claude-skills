@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Git pre-commit hook for the vault: blocks every commit that contains possible secrets.
+# Applies to all commits: Claude, the sync, the Obsidian Git plugin and manual ones.
+HOOKS="$(cd "$(dirname "$0")/.." && pwd)"
+
+if ! hits=$("$HOOKS/scan.sh" --staged); then
+  echo "Commit blocked: possible secrets found (file:line):" >&2
+  echo "$hits" >&2
+  echo "Replace the values with [REDACTED: <kind>] or a reference. False positive: rephrase the line." >&2
+  exit 1
+fi
+
+if command -v gitleaks >/dev/null 2>&1; then
+  if gitleaks git --help >/dev/null 2>&1; then
+    gitleaks git --pre-commit --staged --redact --no-banner || exit 1
+  else
+    gitleaks protect --staged --redact --no-banner || exit 1
+  fi
+fi
+
+# The vault sets core.hooksPath locally, which hides a global hooks path. Run its pre-commit too.
+global_hooks="$(git config --global --get core.hooksPath 2>/dev/null || true)"
+case "$global_hooks" in "~/"*) global_hooks="$HOME/${global_hooks#\~/}" ;; esac
+if [ -n "$global_hooks" ] && [ -x "$global_hooks/pre-commit" ] && ! [ "$global_hooks/pre-commit" -ef "$0" ]; then
+  "$global_hooks/pre-commit" "$@" || exit 1
+fi
+exit 0
