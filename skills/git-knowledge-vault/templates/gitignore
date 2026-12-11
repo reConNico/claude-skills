@@ -1,0 +1,7 @@
+# Obsidian: device specific state, do not version
+**/.obsidian/workspace*.json
+**/.obsidian/cache
+**/.trash/
+
+# macOS
+.DS_Store
